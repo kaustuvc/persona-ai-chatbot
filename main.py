@@ -2,7 +2,8 @@ import streamlit as st
 import os
 from dotenv import load_dotenv
 from PIL import Image
-from groq import Groq
+from openai import OpenAI
+# from groq import Groq
 
 #Load environment variables
 load_dotenv()
@@ -21,29 +22,69 @@ st.set_page_config(
     }
 )
 
-#Initialize Groq client
-def init_groq_client():
+# #Initialize Groq client
+# def init_groq_client():
+#     try:
+#         return Groq(api_key=st.secrets["GROQ_API_KEY"])
+#     except Exception as e:
+#         st.error(f"Failed to initialize Groq client: {e}")
+#         return None
+
+# client = init_groq_client()
+
+# #Groq helper function
+# def call_groq(system_prompt, user_prompt):
+#     completion = client.chat.completions.create(
+#         model="llama-3.1-8b-instant",
+#         messages=[
+#             {"role": "system", "content": system_prompt},
+#             {"role": "user", "content": user_prompt}
+#         ],
+#         temperature=0.2,
+#         max_tokens=500
+#     )
+
+#     return completion.choices[0].message.content
+
+def init_cloudflare_client():
     try:
-        return Groq(api_key=st.secrets["GROQ_API_KEY"])
+        account_id = st.secrets["CLOUDFLARE_ACCOUNT_ID"]
+        gateway_id = st.secrets["CLOUDFLARE_GATEWAY_ID"]
+
+        return OpenAI(
+            api_key=st.secrets["CLOUDFLARE_API_TOKEN"],
+            base_url=(
+                f"https://api.cloudflare.com/client/v4/accounts/"
+                f"{account_id}/ai/v1"
+            ),
+            default_headers={
+                "cf-aig-gateway-id": gateway_id,
+            },
+        )
     except Exception as e:
-        st.error(f"Failed to initialize Groq client: {e}")
+        st.error(f"Failed to initialize Cloudflare AI Gateway: {e}")
         return None
 
-client = init_groq_client()
+client = init_cloudflare_client()
 
-#Groq helper function
-def call_groq(system_prompt, user_prompt):
-    completion = client.chat.completions.create(
-        model="llama-3.1-8b-instant",
-        messages=[
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": user_prompt}
-        ],
-        temperature=0.2,
-        max_tokens=500
-    )
+def call_cloudflare(system_prompt, user_prompt):
+    if client is None:
+        return None
 
-    return completion.choices[0].message.content
+    try:
+        completion = client.chat.completions.create(
+            model="dynamic/complex_route",
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+            temperature=0.2,
+            max_tokens=500,
+        )
+        return completion.choices[0].message.content
+    except Exception as e:
+        st.error(f"Cloudflare AI Gateway request failed: {e}")
+        return None
 
 st.markdown("""
 <div style="text-align: center">
@@ -250,7 +291,8 @@ if prompt := st.chat_input("Type something to Hitesh Sir"):
     with chatbox:
         with st.spinner("Hitesh Sir soch rahe hain... kuch tagda hi bataenge! :thinking_face:"):
             try:
-                assistant_reply = call_groq(SYSTEM_PROMPT, prompt)
+                # assistant_reply = call_groq(SYSTEM_PROMPT, prompt)
+                assistant_reply = call_cloudflare(SYSTEM_PROMPT, prompt)
 
                 st.session_state.messages.append({
                     "role": "assistant",
